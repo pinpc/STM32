@@ -4,7 +4,7 @@
 #include <string.h>
 
 /* Blue Pill STM32F103C8T6
- * USART2 standard pins: PA2 = TX (an TTL-RX), PA3 = RX (an TTL-TX)
+ * USART1 remapped pins: PB6 = TX (an TTL-RX), PB7 = RX (an TTL-TX)
  * On-board LED: PC13, active LOW
  */
 
@@ -16,7 +16,7 @@
 #define ENABLE_UART_RESPONSE 1U
 #define CYCLIC_SEND_TIME_MS  1000U
 
-static UART_HandleTypeDef huart2;
+static UART_HandleTypeDef huart1;
 
 #if ENABLE_UART_RESPONSE
 static uint8_t rx_byte;
@@ -27,12 +27,13 @@ static volatile size_t command_length = 0U;
 
 static void SystemClock_Config(void);
 static void GPIO_Init(void);
-static void USART2_Init(void);
+static void USART1_Init(void);
+static void UART_Receive_Start(void);
 static void Error_Handler(void);
 
 static void uart_print(const char *text)
 {
-    HAL_UART_Transmit(&huart2, (uint8_t *)text, (uint16_t)strlen(text), 100U);
+    HAL_UART_Transmit(&huart1, (uint8_t *)text, (uint16_t)strlen(text), 100U);
 }
 
 #if ENABLE_UART_RESPONSE
@@ -90,13 +91,13 @@ int main(void)
     HAL_Init();
     SystemClock_Config();
     GPIO_Init();
-    USART2_Init();
+    USART1_Init();
 
     HAL_Delay(100U);
     uart_print("UART READY - send PING\r\n");
 
 #if ENABLE_UART_RESPONSE
-    HAL_UART_Receive_IT(&huart2, &rx_byte, 1U);
+    UART_Receive_Start();
 #endif
 
     for (;;) {
@@ -135,10 +136,12 @@ static void GPIO_Init(void)
     GPIO_InitTypeDef gpio = {0};
 
     __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_AFIO_CLK_ENABLE();
 
     __HAL_AFIO_REMAP_SWJ_NOJTAG();
+    __HAL_AFIO_REMAP_USART1_ENABLE();
 
     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
     gpio.Pin = GPIO_PIN_13;
@@ -147,38 +150,47 @@ static void GPIO_Init(void)
     HAL_GPIO_Init(GPIOC, &gpio);
 }
 
-static void USART2_Init(void)
+static void USART1_Init(void)
 {
     GPIO_InitTypeDef gpio = {0};
 
-    __HAL_RCC_USART2_CLK_ENABLE();
+    __HAL_RCC_USART1_CLK_ENABLE();
 
-    gpio.Pin = GPIO_PIN_2;
+    gpio.Pin = GPIO_PIN_6;
     gpio.Mode = GPIO_MODE_AF_PP;
     gpio.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(GPIOA, &gpio);
+    HAL_GPIO_Init(GPIOB, &gpio);
 
-    gpio.Pin = GPIO_PIN_3;
+    gpio.Pin = GPIO_PIN_7;
     gpio.Mode = GPIO_MODE_INPUT;
     gpio.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(GPIOA, &gpio);
+    HAL_GPIO_Init(GPIOB, &gpio);
 
-    huart2.Instance = USART2;
-    huart2.Init.BaudRate = BAUDRATE;
-    huart2.Init.WordLength = UART_WORDLENGTH_8B;
-    huart2.Init.StopBits = UART_STOPBITS_1;
-    huart2.Init.Parity = UART_PARITY_NONE;
-    huart2.Init.Mode = UART_MODE_TX_RX;
-    huart2.Init.HwFlowCtl = UART_HWCONTROL_NONE;
-    huart2.Init.OverSampling = UART_OVERSAMPLING_16;
+    huart1.Instance = USART1;
+    huart1.Init.BaudRate = BAUDRATE;
+    huart1.Init.WordLength = UART_WORDLENGTH_8B;
+    huart1.Init.StopBits = UART_STOPBITS_1;
+    huart1.Init.Parity = UART_PARITY_NONE;
+    huart1.Init.Mode = UART_MODE_TX_RX;
+    huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+    huart1.Init.OverSampling = UART_OVERSAMPLING_16;
 
-    if (HAL_UART_Init(&huart2) != HAL_OK) {
+    if (HAL_UART_Init(&huart1) != HAL_OK) {
         Error_Handler();
     }
 
 #if ENABLE_UART_RESPONSE
-    HAL_NVIC_SetPriority(USART2_IRQn, 0U, 0U);
-    HAL_NVIC_EnableIRQ(USART2_IRQn);
+    HAL_NVIC_SetPriority(USART1_IRQn, 0U, 0U);
+    HAL_NVIC_EnableIRQ(USART1_IRQn);
+#endif
+}
+
+static void UART_Receive_Start(void)
+{
+#if ENABLE_UART_RESPONSE
+    if (HAL_UART_Receive_IT(&huart1, &rx_byte, 1U) != HAL_OK) {
+        Error_Handler();
+    }
 #endif
 }
 
@@ -216,14 +228,14 @@ void SysTick_Handler(void)
 }
 
 #if ENABLE_UART_RESPONSE
-void USART2_IRQHandler(void)
+void USART1_IRQHandler(void)
 {
-    HAL_UART_IRQHandler(&huart2);
+    HAL_UART_IRQHandler(&huart1);
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == USART2) {
+    if (huart->Instance == USART1) {
         if (!command_ready) {
             if (rx_byte == '\n' || rx_byte == '\r') {
                 if (command_length > 0U) {
@@ -237,14 +249,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
                 command_length = 0U;
             }
         }
-        HAL_UART_Receive_IT(&huart2, &rx_byte, 1U);
+        UART_Receive_Start();
     }
 }
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == USART2) {
-        HAL_UART_Receive_IT(&huart2, &rx_byte, 1U);
+    if (huart->Instance == USART1) {
+        UART_Receive_Start();
     }
 }
 #endif
