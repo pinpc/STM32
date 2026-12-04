@@ -1,3 +1,4 @@
 .pio/
 .platformio/
 .vscode/
+compile_commands.json
