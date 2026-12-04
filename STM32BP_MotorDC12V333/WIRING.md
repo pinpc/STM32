@@ -9,17 +9,39 @@ herstellen.
 
 | Blue Pill STM32F103C8T6 | IBT-2 | Funktion im Programm |
 |---|---|---|
-| PA0 | LPWM | TIM2_CH1, PWM fuer Drehrichtung 1 |
+| PA0 | Lrpm PWM | TIM2_CH1, PWM fuer Drehrichtung 1 |
 | PA1 | RPWM | TIM2_CH2, PWM fuer Drehrichtung 2 |
 | PB0 | R_EN und L_EN | Gemeinsamer Enable-Ausgang; wird beim Start auf HIGH gesetzt |
 | PB1 | — | Nicht angeschlossen und nicht von der Firmware verwendet |
 | GND | GND | Gemeinsame Signalmasse |
 | — | R_IS, L_IS | Strommess-Ausgaenge; derzeit nicht verwendet, isoliert lassen |
 
+## UART-Drehzahlvorgabe
+
+Die Firmware nimmt ueber USART1 mit **115200 Baud, 8N1** eine vorzeichenbehaftete
+RPM-Vorgabe entgegen. USB-UART anschliessen: **PB6 = TX des Blue Pill**, **PB7 =
+RX des Blue Pill**, GND gemeinsam. Der USB-UART-Adapter muss mit 3.3-V-Pegeln
+arbeiten.
+
+Eine RPM-Zahl mit Zeilenende senden:
+
+| Kommando | Funktion |
+|---|---|
+| `150` | 150 RPM in eine Richtung |
+| `-150` | 150 RPM in die Gegenrichtung |
+| `0` | Stopp |
+
+Der PID-Regler verwendet den Encoder-Istwert fuer die Nachregelung. Die
+Startparameter in `Core/Src/main.c` muessen je nach Motor, Getriebe und Last
+eingestellt werden. Vor dem ersten Test den Sollwert klein waehlen und einen
+Not-Aus bzw. die Enable-Leitung erreichbar halten.
+
 PA0/PA1 liefern ein PWM-Signal mit etwa 1 kHz. Die Firmware haelt beide
-PWM-Ausgaenge beim Start auf 0. PB0 und PB1 gehen dagegen auf HIGH. Daher
-muessen EN-Leitungen vor dem Einschalten des Motors passend zum IBT-2-Modul
-angeschlossen sein.
+PWM-Ausgaenge beim Start auf 0 (Motor steht) und setzt beim Start PB0 auf HIGH
+(gemeinsamer R_EN/L_EN). PB1 ist nicht angeschlossen und wird nicht verwendet.
+Sobald per UART ein Sollwert ungleich 0 gesendet wird, greift der PID-Regler und
+der Motor laeuft an. Die EN-Leitungen muessen vor dem Einschalten des Motors
+passend zum IBT-2-Modul angeschlossen sein.
 
 ## Motor und Versorgung
 
@@ -45,24 +67,40 @@ schalten.
 | Kanal A / C1 | PA8 | TIM1_CH1 |
 | Kanal B / C2 | PA9 | TIM1_CH2 |
 | Encoder-GND | GND | Gemeinsame Masse |
-| Encoder-VCC | 3.3 V vom Blue Pill | Encoder-Versorgung |
+| Encoder-VCC | +5 V (bevorzugt) | Encoder-Versorgung |
 
-PA8 und PA9 sind im Programm als Eingänge mit Pull-up konfiguriert und werden
-von TIM1 im Quadratur-Encoder-Modus gelesen. Vor dem Verbinden der Encoder-
-Signale sicherstellen, dass deren HIGH-Pegel maximal 3.3 V betraegt. Der
-Encoder-VCC wird hier mit 3.3 V vom Blue Pill verbunden; das ist nur zulaessig,
-wenn die konkrete Encoder-Variante fuer 3.3 V Versorgung spezifiziert ist.
-Falls der Encoder 5 V Versorgung benoetigt oder 5 V-Signale ausgibt, einen
-geeigneten Pegelwandler bzw. eine passende Versorgung verwenden. Die
-Kabelfarben und die Encoder-Versorgung unterscheiden sich je nach JGB37-520-
-Variante; Pinbelegung am konkreten Motor/Datenblatt pruefen.
+PA8 und PA9 sind im Programm als Eingänge mit internem Pull-up konfiguriert und
+werden von TIM1 im Quadratur-Encoder-Modus gelesen. **Empfohlen ist eine
+5-V-Versorgung des Encoders:** Bei nur 3,3 V liefert der Hall-Encoder haeufig
+unsaubere Flanken, sodass bei hoher Drehzahl Impulse verloren gehen und die
+RPM-Anzeige auf 0 faellt. PA8 und PA9 sind beim STM32F103 FT-Pins
+(5-V-tolerant), die 5-V-Signale duerfen also direkt anliegen; im Zweifel einen
+Pegelwandler oder Spannungsteiler verwenden. Zusaetzlich **externe
+Pull-up-Widerstaende (z. B. 4,7 kΩ) von A und B auf die Encoder-Versorgung**
+anbringen, da die internen Pull-ups (~40 kΩ) zu schwach fuer schnelle Flanken
+sind. Die Kabelfarben und die Encoder-Versorgung unterscheiden sich je nach
+JGB37-520-Variante; Pinbelegung am konkreten Motor/Datenblatt pruefen.
 
 Die Firmware berechnet den vorzeichenbehafteten RPM-Wert alle etwa 10 ms.
-Im Debugger kann `g_motor_rpm` beobachtet werden. In `Core/Src/main.c` ist
-`ENCODER_COUNTS_PER_OUTPUT_REV` derzeit auf 1320 gesetzt (Annahme: 11 Encoder-
-Impulse pro Motorumdrehung, 30:1 Getriebe und x4-Quadraturzaehlung). Diesen
-Wert anhand des Motordatenblatts oder einer Kalibrierung fuer die tatsaechliche
-Variante anpassen; andernfalls ist der angezeigte RPM-Wert nicht genau.
+Im Debugger kann `g_motor_rpm` beobachtet werden; zusaetzlich sendet die
+Firmware etwa jede Sekunde eine Textzeile ueber USART1, z. B.
+`RPM 300 CNT 1234 MAX 3000` (RPM = Ist-Wert, CNT = roher TIM1-Zaehlerstand,
+MAX = maximaler Sollwert). Der CNT-Wert eignet sich gut, um zu pruefen, ob der
+Encoder beim Drehen ueberhaupt Impulse liefert. Eine kleine Totzone
+(`RPM_DEADBAND`) blendet Encoder-Rauschen im Stillstand aus. In `Core/Src/main.c`
+ist `ENCODER_COUNTS_PER_OUTPUT_REV` derzeit auf 1320 gesetzt (Annahme: 11
+Encoder-Impulse pro Motorumdrehung, 30:1 Getriebe und x4-Quadraturzaehlung).
+Diesen Wert anhand des Motordatenblatts oder einer Kalibrierung fuer die
+tatsaechliche Variante anpassen; andernfalls ist der angezeigte RPM-Wert nicht
+genau.
+
+## Blue-Pill-LED
+
+Die User-LED auf PC13 wird als softwarebasierte PWM mit einer Periodendauer von
+1 s verwendet. `g_led_duty_percent` in `Core/Src/main.c` bestimmt den Anteil
+der Periode, in dem die LED leuchtet: 0 = aus, 50 = halbe Periode an, 100 =
+dauerhaft an. Die typische Blue-Pill-LED ist active-low; bei einer abweichenden
+Board-Variante kann die Logik invertiert sein.
 
 ## ST-Link V2 zum Flashen und Debuggen
 
@@ -83,6 +121,7 @@ kann separat versorgt werden. Niemals 5 V an den 3.3-V-Pin des Boards legen.
 3. Firmware flashen und pruefen, dass der Motor im Stillstand bleibt.
 4. Motorversorgung einschalten und den Antrieb zuerst ohne mechanische Last testen.
 
-Die aktuelle `MotorTask` setzt den PWM-Sollwert dauerhaft auf 0. Der Motor
-dreht sich daher erst, wenn die Regel-/Steuerlogik spaeter einen anderen Wert
-an `Motor_SetSignedPwm()` uebergibt.
+Beim Start setzt die `MotorTask` den PWM-Sollwert auf 0, der Motor steht. Sobald
+per UART ein Sollwert ungleich 0 gesendet wird, berechnet der PID-Regler den
+PWM-Wert und uebergibt ihn an `Motor_SetSignedPwm()`, sodass der Motor anlaeuft
+und die Drehzahl nachregelt.

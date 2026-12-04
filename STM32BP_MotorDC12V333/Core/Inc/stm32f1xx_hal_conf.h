@@ -9,6 +9,7 @@
 #define HAL_CORTEX_MODULE_ENABLED
 #define HAL_DMA_MODULE_ENABLED
 #define HAL_TIM_MODULE_ENABLED
+#define HAL_UART_MODULE_ENABLED
 
 #define HSE_VALUE 8000000U
 #define HSE_STARTUP_TIMEOUT 100U
@@ -42,6 +43,7 @@
 #include "stm32f1xx_hal_pwr.h"
 #include "stm32f1xx_hal_dma.h"
 #include "stm32f1xx_hal_tim.h"
+#include "stm32f1xx_hal_uart.h"
 
 #ifndef USE_FULL_ASSERT
 #define assert_param(expr) ((void)0U)

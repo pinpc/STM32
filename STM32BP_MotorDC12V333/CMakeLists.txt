@@ -20,7 +20,8 @@ set(HAL_SOURCES
     Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc.c
     Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_rcc_ex.c
     Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim.c
-    Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.c)
+    Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_tim_ex.c
+    Drivers/STM32F1xx_HAL_Driver/Src/stm32f1xx_hal_uart.c)
 file(GLOB FREERTOS_SOURCES Middlewares/FreeRTOS/*.c)
 add_executable(${PROJECT_NAME}
     Core/Src/main.c
