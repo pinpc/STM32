@@ -64,16 +64,16 @@ schalten.
 
 | Encoder-Signal | Blue Pill STM32F103C8T6 | Funktion |
 |---|---|---|
-| Kanal A / C1 | PA8 | TIM1_CH1 |
-| Kanal B / C2 | PA9 | TIM1_CH2 |
+| Kanal A / C1 | PB4 | TIM3_CH1 (Partial Remap) |
+| Kanal B / C2 | PB5 | TIM3_CH2 (Partial Remap) |
 | Encoder-GND | GND | Gemeinsame Masse |
 | Encoder-VCC | +5 V (bevorzugt) | Encoder-Versorgung |
 
-PA8 und PA9 sind im Programm als Eingänge mit internem Pull-up konfiguriert und
-werden von TIM1 im Quadratur-Encoder-Modus gelesen. **Empfohlen ist eine
+PB4 und PB5 sind im Programm als Eingänge mit internem Pull-up konfiguriert und
+werden von TIM3 (Partial Remap, CH1 -> PB4, CH2 -> PB5) im Quadratur-Encoder-Modus gelesen. **Empfohlen ist eine
 5-V-Versorgung des Encoders:** Bei nur 3,3 V liefert der Hall-Encoder haeufig
 unsaubere Flanken, sodass bei hoher Drehzahl Impulse verloren gehen und die
-RPM-Anzeige auf 0 faellt. PA8 und PA9 sind beim STM32F103 FT-Pins
+RPM-Anzeige auf 0 faellt. PB4 und PB5 sind beim STM32F103 FT-Pins
 (5-V-tolerant), die 5-V-Signale duerfen also direkt anliegen; im Zweifel einen
 Pegelwandler oder Spannungsteiler verwenden. Zusaetzlich **externe
 Pull-up-Widerstaende (z. B. 4,7 kΩ) von A und B auf die Encoder-Versorgung**
@@ -84,7 +84,7 @@ JGB37-520-Variante; Pinbelegung am konkreten Motor/Datenblatt pruefen.
 Die Firmware berechnet den vorzeichenbehafteten RPM-Wert alle etwa 10 ms.
 Im Debugger kann `g_motor_rpm` beobachtet werden; zusaetzlich sendet die
 Firmware etwa jede Sekunde eine Textzeile ueber USART1, z. B.
-`RPM 300 CNT 1234 MAX 3000` (RPM = Ist-Wert, CNT = roher TIM1-Zaehlerstand,
+`RPM 300 CNT 1234 MAX 3000` (RPM = Ist-Wert, CNT = roher TIM3-Zaehlerstand,
 MAX = maximaler Sollwert). Der CNT-Wert eignet sich gut, um zu pruefen, ob der
 Encoder beim Drehen ueberhaupt Impulse liefert. Eine kleine Totzone
 (`RPM_DEADBAND`) blendet Encoder-Rauschen im Stillstand aus. In `Core/Src/main.c`

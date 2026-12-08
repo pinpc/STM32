@@ -10,8 +10,8 @@ HAL + FreeRTOS starter project for an STM32F103C8T6 Blue Pill, an IBT-2/BTS7960 
 | IBT-2 LPWM | PA1 / TIM2_CH2 |
 | IBT-2 R_EN + L_EN | PB0 (gemeinsamer Enable; PB1 nicht verwendet) |
 | IBT-2 VCC | +5 V vom L7805CV (nicht 12 V) |
-| Encoder C1 (A) | PA8 / TIM1_CH1 |
-| Encoder C2 (B) | PA9 / TIM1_CH2 |
+| Encoder C1 (A) | PB4 / TIM3_CH1 (Partial Remap) |
+| Encoder C2 (B) | PB5 / TIM3_CH2 (Partial Remap) |
 | Encoder VCC | +5 V (bevorzugt; FT-Pins vertragen 5 V) |
 | USART1 TX | PB6 (115200 8N1) |
 | USART1 RX | PB7 (115200 8N1) |
