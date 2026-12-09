@@ -22,6 +22,14 @@ The firmware prints the measured speed about once per second, e.g. `RPM 300 CNT 
 
 Detailed wiring, safety notes and behaviour are described in `WIRING.md` and `warning.md`.
 
+## Conventions for contributors and AI assistants
+
+`AGENTS.md` is the **single source of truth** for coding style, architecture, FreeRTOS
+rules and motor-safety requirements. Every AI tool in this repo (Cline, Continue, ...)
+only points to that file, so all of them suggest the same style. Read it before changing
+code, and change conventions there — never in the tool-specific pointer files.
+
+
 ## Build
 
 ```powershell
