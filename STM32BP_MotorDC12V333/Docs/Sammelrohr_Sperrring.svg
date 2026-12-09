@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1220" viewBox="0 0 1240 1220">
+<title>Sammelrohr mit Sperrring und Schiebekopf - Konstruktion und Toleranzzeichnung</title>
+
+<style>
+  .part   { fill:#e9eef4; stroke:#1b1b1b; stroke-width:2; }
+  .ball   { fill:#ffce4a; stroke:#a8760a; stroke-width:1.8; }
+  .ring   { fill:#9fb6d4; stroke:#1f5fa8; stroke-width:1.8; }
+  .head   { fill:#dfe7f1; stroke:#1b1b1b; stroke-width:2; }
+  .dim    { fill:none; stroke:#b3261e; stroke-width:1.2; }
+  .lead   { fill:none; stroke:#b3261e; stroke-width:1.1; }
+  .axis   { fill:none; stroke:#9aa0a6; stroke-width:1; stroke-dasharray:16 5 3 5; }
+  .dimt   { fill:#b3261e; font-family:Consolas,'Segoe UI',sans-serif; font-size:13.5px; }
+  .lbl    { fill:#111111; font-family:Consolas,'Segoe UI',sans-serif; font-size:13px; }
+  .notetx { fill:#111111; font-family:Consolas,'Segoe UI',sans-serif; font-size:12.5px; }
+  .ttl    { fill:#111111; font-family:Consolas,'Segoe UI',sans-serif; font-size:21px; font-weight:700; }
+  .sub    { fill:#4a4a4a; font-family:Consolas,'Segoe UI',sans-serif; font-size:12.5px; }
+  .h1     { fill:#1f5fa8; font-family:Consolas,'Segoe UI',sans-serif; font-size:13.5px; font-weight:700; }
+  .th     { fill:#111111; font-family:Consolas,'Segoe UI',sans-serif; font-size:13px; font-weight:700; }
+  .td     { fill:#111111; font-family:Consolas,'Segoe UI',sans-serif; font-size:12.5px; }
+  .note   { fill:#b3261e; font-family:Consolas,'Segoe UI',sans-serif; font-size:12.5px; }
+  .noteok { fill:#1f7a35; font-family:Consolas,'Segoe UI',sans-serif; font-size:12.5px; }
+</style>
+
+<defs>
+  <marker id="ar" markerWidth="9" markerHeight="8" refX="8.5" refY="4"
+          orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M0,1 L8.5,4 L0,7 Z" fill="#b3261e"/>
+  </marker>
+</defs>
+
+<rect x="0" y="0" width="1240" height="1220" fill="#ffffff"/>
+
+<!-- ================= Titelblock ================= -->
+<rect x="20" y="18" width="1200" height="54" fill="#f7f9fb" stroke="#1b1b1b" stroke-width="1.5"/>
+<text x="34" y="42" class="ttl">Sammelrohr mit Sperrring und Schiebekopf - Konstruktion und Toleranzzeichnung</text>
+<text x="34" y="62" class="sub">Ball Ø40,0 (ITTF, m = 2,7 g) / Sammelrohr ID 43,5 / Schiebekopf ID 35,0 / Masse in mm / 1 mm = 3 px</text>
+<text x="1206" y="42" class="sub" text-anchor="end">Blatt 1/1</text>
+<text x="1206" y="62" class="sub" text-anchor="end">Rev. A</text>
+
+<!-- ================= Panel 1: Sammelrohr ================= -->
+<rect x="25" y="88" width="588" height="384" rx="6" fill="#fbfcfe" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="42" y="112" class="h1">1  SAMMELROHR  -  Ball Ø40,0 laeuft frei</text>
+<text x="42" y="132" class="lbl">AD 48,0   ID 43,5   Wand 2,25   Sperrring in Nut, 10 mm von der Stirn</text>
+
+<line class="axis" x1="40" y1="268" x2="600" y2="268"/>
+
+<!-- Rohrwaende mit Nut 45,0 x 1,7 -->
+<polygon class="part" points="120,196 545,196 545,203 155,203 155,200.5 150,200.5 150,203 120,203"/>
+<polygon class="part" points="120,333 150,333 150,335.5 155,335.5 155,333 545,333 545,340 120,340"/>
+
+<!-- Sperrring OD 45,0 / ID 39,0, Querschnitt 3,0 x 1,5 -->
+<rect class="ring" x="150" y="200.5" width="5" height="9"/>
+<rect class="ring" x="150" y="326.5" width="5" height="9"/>
+
+<!-- Ball am Sperrring (Einengung 1,0 mm, gestrichelt) -->
+<circle cx="152" cy="268" r="60" fill="#fff7dc" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="7 5"/>
+
+<!-- Ballstau hinter dem Ring -->
+<circle class="ball" cx="272" cy="268" r="60"/>
+<circle class="ball" cx="392" cy="268" r="60"/>
+
+<!-- Masse: ID 43,5 -->
+<line class="dim" x1="500" y1="203" x2="500" y2="333" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<rect x="484" y="252" width="34" height="18" fill="#fbfcfe"/>
+<text x="500" y="266" class="dimt" text-anchor="middle" transform="rotate(-90 500 266)">43,5</text>
+
+<!-- Masse: AD 48,0 -->
+<line class="dim" x1="566" y1="196" x2="566" y2="340" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<line class="dim" x1="545" y1="196" x2="572" y2="196"/>
+<line class="dim" x1="545" y1="340" x2="572" y2="340"/>
+<text x="584" y="268" class="dimt" text-anchor="middle" transform="rotate(-90 584 268)">48,0</text>
+
+<!-- Wanddicke -->
+<line class="lead" x1="470" y1="199" x2="470" y2="166"/>
+<text x="428" y="162" class="dimt">Wand 2,25</text>
+
+<!-- Nut -->
+<line class="lead" x1="153" y1="201" x2="196" y2="162"/>
+<text x="202" y="158" class="dimt">Nut Ø45,0 x 1,7 - tief 0,75</text>
+
+<!-- Radialspiel -->
+<line class="lead" x1="272" y1="180" x2="272" y2="209"/>
+<text x="216" y="176" class="dimt">Radialspiel 1,75</text>
+
+<!-- Zustand des gestrichelten Balls -->
+<text x="221" y="418" class="dimt">Gestrichelt: Ball am Ring, Einengung 1,0 mm</text>
+
+<!-- Sperrring bezeichnen -->
+<line class="lead" x1="155" y1="330" x2="215" y2="392"/>
+<text x="221" y="396" class="dimt">Sperrring OD 45,0 / ID 39,0 / Querschnitt 3,0 x 1,5</text>
+
+<!-- Nutabstand 10,0 -->
+<line class="dim" x1="120" y1="340" x2="120" y2="364"/>
+<line class="dim" x1="150" y1="340" x2="150" y2="364"/>
+<line class="dim" x1="120" y1="360" x2="150" y2="360" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text x="122" y="378" class="dimt">10,0</text>
+
+<!-- ================= Panel 2: Schiebekopf ================= -->
+<rect x="620" y="88" width="595" height="384" rx="6" fill="#fbfcfe" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="637" y="112" class="h1">2  SCHIEBEKOPF  -  ID 35,0, Ballanlage am Ring</text>
+<text x="637" y="132" class="lbl">Kopf AD 41,0 / ID 35,0 / Ball Ø40,0 liegt mit der Kalotte im Ring</text>
+<text x="637" y="152" class="sub">Kalottentiefe h = R - sqrt(R² - r²) = 20 - sqrt(400 - 306,25) = 10,3</text>
+
+<line class="axis" x1="700" y1="268" x2="1180" y2="268"/>
+
+<!-- Schiebekopf als Huelse, hinten geschlossen -->
+<rect class="head" x="760" y="206.5" width="180" height="9"/>
+<rect class="head" x="760" y="320.5" width="180" height="9"/>
+<rect class="head" x="760" y="206.5" width="12" height="123"/>
+
+<!-- Ball liegt am Ring an -->
+<circle class="ball" cx="969" cy="268" r="60"/>
+
+<!-- Anlagekanten markieren -->
+<circle cx="940" cy="215.5" r="4" fill="#b3261e"/>
+<circle cx="940" cy="320.5" r="4" fill="#b3261e"/>
+<line class="lead" x1="1036" y1="294" x2="950" y2="314" marker-end="url(#ar)"/>
+<text x="1042" y="298" class="dimt">Anlagekante</text>
+
+<!-- ID 35,0 -->
+<line class="dim" x1="850" y1="215.5" x2="850" y2="320.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<rect x="834" y="252" width="34" height="18" fill="#fbfcfe"/>
+<text x="850" y="266" class="dimt" text-anchor="middle" transform="rotate(-90 850 266)">35,0</text>
+
+<!-- Kalottentiefe -->
+<line class="lead" x1="952" y1="190" x2="926" y2="238" marker-end="url(#ar)"/>
+<text x="958" y="186" class="dimt">Kalotte 10,3 tief im Kopf</text>
+
+<!-- Ball -->
+<line class="lead" x1="1046" y1="244" x2="1018" y2="254" marker-end="url(#ar)"/>
+<text x="1052" y="240" class="dimt">Ball Ø40,0</text>
+
+<!-- Schubrichtung -->
+<line class="dim" x1="900" y1="346" x2="1046" y2="346" marker-end="url(#ar)"/>
+<text x="906" y="364" class="dimt">Schubrichtung (Kurbeltrieb)</text>
+
+<!-- Hinweise -->
+<text x="637" y="392" class="noteok">Ring Ø35 &lt; Ball Ø40: der Ball kann nicht durchfallen, er wird am Ring gefuehrt.</text>
+<text x="637" y="412" class="notetx">Beruehrkreis 2 x 17,5 mm: der Ball zentriert sich selbst, kein Verkanten im Kanal.</text>
+<text x="637" y="430" class="notetx">Kraftanteil axial = cos 59,5° = 0,51 - der Kopf muss steif sein (Ring).</text>
+<text x="637" y="448" class="notetx">Radialkraefte heben sich auf: der Kopf wird nur aufgeweitet, nicht gekippt.</text>
+<text x="637" y="466" class="notetx">Kopf frei von Grat: eine Kante am Ring markiert den Ball.</text>
+
+<!-- ================= Panel 3: Funktion ================= -->
+<rect x="25" y="484" width="1190" height="212" rx="6" fill="#fbfcfe" stroke="#1f5fa8" stroke-width="1.6"/>
+<text x="42" y="508" class="h1">3  FUNKTION  -  ein Hub = ein Ball: Kopf schubst, Ring haelt, Stau nimmt auf</text>
+
+<line class="axis" x1="70" y1="590" x2="1180" y2="590"/>
+
+<!-- Schiebekopf ID 35,0 -->
+<rect class="head" x="120" y="549" width="130" height="6"/>
+<rect class="head" x="120" y="625" width="130" height="6"/>
+<rect class="head" x="120" y="549" width="12" height="82"/>
+
+<!-- Ball am Kopf -->
+<circle class="ball" cx="269" cy="590" r="40"/>
+
+<!-- Sammelrohr AD 48 / ID 43,5 -->
+<polygon class="part" points="360,542 900,542 900,546.5 360,546.5"/>
+<polygon class="part" points="360,633.5 900,633.5 900,638 360,638"/>
+
+<!-- Sperrring OD 45 / ID 39 -->
+<rect class="ring" x="378" y="545" width="5" height="6"/>
+<rect class="ring" x="378" y="629" width="5" height="6"/>
+
+<!-- Ball am Ring (gestrichelt) und Ballstau -->
+<circle cx="383" cy="590" r="40" fill="#fff7dc" stroke="#b3261e" stroke-width="1.6" stroke-dasharray="7 5"/>
+<circle class="ball" cx="470" cy="590" r="40"/>
+<circle class="ball" cx="550" cy="590" r="40"/>
+<circle class="ball" cx="630" cy="590" r="40"/>
+<circle class="ball" cx="710" cy="590" r="40"/>
+<circle class="ball" cx="790" cy="590" r="40"/>
+
+<!-- Bezeichnungen -->
+<line class="lead" x1="200" y1="546" x2="200" y2="532"/>
+<text x="118" y="528" class="dimt">Schiebekopf ID 35,0</text>
+
+<line class="lead" x1="269" y1="550" x2="269" y2="532"/>
+<text x="278" y="528" class="dimt">Ball Ø40,0</text>
+
+<line class="lead" x1="700" y1="542" x2="700" y2="530"/>
+<text x="600" y="526" class="dimt">Sammelrohr ID 43,5</text>
+
+<line class="lead" x1="404" y1="664" x2="382" y2="640" marker-end="url(#ar)"/>
+<text x="410" y="668" class="dimt">Sperrring ID 39,0</text>
+
+<line class="lead" x1="630" y1="638" x2="630" y2="658"/>
+<text x="644" y="662" class="dimt">Ballstau: der naechste Ball schiebt weiter</text>
+
+<text x="42" y="686" class="notetx">Kopfhub 80 mm: der Ball wird 60 mm weitergeschoben, 6 mm tief ins Rohr - der Stau laeuft nach.</text>
+
+<!-- ================= Toleranzzeichnung ================= -->
+<text x="25" y="722" class="h1">4  TOLERANZEN, PASSUNGEN UND PRUEFUNG  (Toleranzzeichnung)</text>
+<rect x="25" y="732" width="1190" height="316" fill="#ffffff" stroke="#1b1b1b" stroke-width="1.4"/>
+<rect x="26" y="733" width="1188" height="26" fill="#e8eef5"/>
+
+<line x1="404" y1="732" x2="404" y2="1048" stroke="#d5dde5" stroke-width="1"/>
+<line x1="524" y1="732" x2="524" y2="1048" stroke="#d5dde5" stroke-width="1"/>
+<line x1="664" y1="732" x2="664" y2="1048" stroke="#d5dde5" stroke-width="1"/>
+<line x1="792" y1="732" x2="792" y2="1048" stroke="#d5dde5" stroke-width="1"/>
+<line x1="26" y1="759" x2="1214" y2="759" stroke="#1b1b1b" stroke-width="1.2"/>
+
+<text x="40" y="751" class="th">Pos</text>
+<text x="84" y="751" class="th">Mass</text>
+<text x="412" y="751" class="th">Nennmass</text>
+<text x="536" y="751" class="th">Toleranz</text>
+<text x="676" y="751" class="th">Klasse</text>
+<text x="804" y="751" class="th">Funktion / Pruefung</text>
+
+<rect x="26" y="760" width="1188" height="24" fill="#f6f9fc"/>
+<text x="40" y="777" class="td">1</text>
+<text x="84" y="777" class="td">Sammelrohr ID, Ballkanal</text>
+<text x="412" y="777" class="td">43,5</text>
+<text x="536" y="777" class="td">+0,15 / 0</text>
+<text x="676" y="777" class="td">H10</text>
+<text x="804" y="777" class="td">Freigang Ball 1,6 - 1,75 mm</text>
+
+<text x="40" y="801" class="td">2</text>
+<text x="84" y="801" class="td">Sammelrohr AD</text>
+<text x="412" y="801" class="td">48,0</text>
+<text x="536" y="801" class="td">±0,25</text>
+<text x="676" y="801" class="td">ISO 2768-m</text>
+<text x="804" y="801" class="td">Messschieber</text>
+
+<rect x="26" y="808" width="1188" height="24" fill="#f6f9fc"/>
+<text x="40" y="825" class="td">3</text>
+<text x="84" y="825" class="td">Wanddicke</text>
+<text x="412" y="825" class="td">2,25</text>
+<text x="536" y="825" class="td">±0,12</text>
+<text x="676" y="825" class="td">-</text>
+<text x="804" y="825" class="td">Ringnut traegt, Messschieber</text>
+
+<text x="40" y="849" class="td">4</text>
+<text x="84" y="849" class="td">Nut-Durchmesser</text>
+<text x="412" y="849" class="td">45,0</text>
+<text x="536" y="849" class="td">+0,10 / 0</text>
+<text x="676" y="849" class="td">-</text>
+<text x="804" y="849" class="td">Ringsitz, Nut-Mikrometer</text>
+
+<rect x="26" y="856" width="1188" height="24" fill="#f6f9fc"/>
+<text x="40" y="873" class="td">5</text>
+<text x="84" y="873" class="td">Nut-Breite</text>
+<text x="412" y="873" class="td">1,7</text>
+<text x="536" y="873" class="td">+0,05 / 0</text>
+<text x="676" y="873" class="td">-</text>
+<text x="804" y="873" class="td">Ringspiel, Fuehlerlehre</text>
+
+<text x="40" y="897" class="td">6</text>
+<text x="84" y="897" class="td">Nut-Abstand zur Stirn</text>
+<text x="412" y="897" class="td">10,0</text>
+<text x="536" y="897" class="td">±0,10</text>
+<text x="676" y="897" class="td">ISO 2768-m</text>
+<text x="804" y="897" class="td">Balllage, Messschieber</text>
+
+<rect x="26" y="904" width="1188" height="24" fill="#f6f9fc"/>
+<text x="40" y="921" class="td">7</text>
+<text x="84" y="921" class="td">Sperrring ID</text>
+<text x="412" y="921" class="td">39,0</text>
+<text x="536" y="921" class="td">±0,15</text>
+<text x="676" y="921" class="td">Ringhersteller</text>
+<text x="804" y="921" class="td">Haltekraft 3 - 5 N, Lehre</text>
+
+<text x="40" y="945" class="td">8</text>
+<text x="84" y="945" class="td">Rundheit ID</text>
+<text x="412" y="945" class="td">-</text>
+<text x="536" y="945" class="td">0,10</text>
+<text x="676" y="945" class="td">-</text>
+<text x="804" y="945" class="td">kein Verkanten des Balls</text>
+
+<rect x="26" y="952" width="1188" height="24" fill="#f6f9fc"/>
+<text x="40" y="969" class="td">9</text>
+<text x="84" y="969" class="td">Schiebekopf ID</text>
+<text x="412" y="969" class="td">35,0</text>
+<text x="536" y="969" class="td">+0,10 / 0</text>
+<text x="676" y="969" class="td">H9</text>
+<text x="804" y="969" class="td">Ballanlage, Innenmikrometer</text>
+
+<text x="40" y="993" class="td">10</text>
+<text x="84" y="993" class="td">Kopf-Anlagekante</text>
+<text x="412" y="993" class="td">-</text>
+<text x="536" y="993" class="td">gratfrei, 0,5 x 45°</text>
+<text x="676" y="993" class="td">-</text>
+<text x="804" y="993" class="td">kein Abdruck am Ball</text>
+
+<rect x="26" y="1000" width="1188" height="24" fill="#f6f9fc"/>
+<text x="40" y="1017" class="td">11</text>
+<text x="84" y="1017" class="td">Koaxialitaet Kopf / Rohr</text>
+<text x="412" y="1017" class="td">-</text>
+<text x="536" y="1017" class="td">0,30</text>
+<text x="676" y="1017" class="td">-</text>
+<text x="804" y="1017" class="td">Ball darf nicht anstossen</text>
+
+<text x="40" y="1041" class="td">12</text>
+<text x="84" y="1041" class="td">Innenflaeche</text>
+<text x="412" y="1041" class="td">-</text>
+<text x="536" y="1041" class="td">Ra 1,6</text>
+<text x="676" y="1041" class="td">-</text>
+<text x="804" y="1041" class="td">Reibung, Vergleichsmuster</text>
+
+<!-- ================= Hinweise ================= -->
+<text x="25" y="1078" class="h1">5  HINWEISE UND RECHENWERTE</text>
+<text x="25" y="1102" class="notetx">Nicht tolerierte Masse, Form- und Lagetoleranzen: ISO 2768-mK. Werkstoff: PVC-U, PP oder Alu-Rohr, innen Ra &lt;= 1,6.</text>
+<text x="25" y="1122" class="notetx">Ball Ø40,0 +/-0,3 (ITTF), m = 2,7 g. Toleranzkette: ID 43,5 H10 + Sperrring ID 39,0 +/-0,15 ergibt Ballpressung 0,85 - 1,15 mm.</text>
+<text x="25" y="1142" class="notetx">Haltekraft des Rings 3 - 5 N, Schubkraft des Kurbeltriebs ca. 20 N: Faktor 4 Reserve gegen Selbsthemmung.</text>
+<text x="25" y="1162" class="notetx">Radialspiel im Sammelrohr (43,5 - 40,0) / 2 = 1,75 mm: der Ball rollt ohne zu klemmen, kippt aber nicht.</text>
+<text x="25" y="1182" class="notetx">Sperrring: Federstahl-Ring 45,0 / 39,0, Querschnitt 3,0 x 1,5. Alternative: O-Ring 39,0 x 1,5 in 2,0 breiter Nut.</text>
+<text x="25" y="1202" class="notetx">Fertigung: Nut nach dem Drehen entgraten - ein Grat am Ring schneidet die Ballschale ein.</text>
+</svg>
