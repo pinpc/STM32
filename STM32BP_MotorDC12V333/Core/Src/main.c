@@ -12,8 +12,24 @@
 #define ENCODER_COUNTS_PER_OUTPUT_REV 1320U
 #define RPM_SAMPLE_MIN_MS 1U
 #define CONTROL_PERIOD_MS 10U
-#define MAX_TARGET_RPM 3000
+#define MAX_TARGET_RPM 330
 #define RPM_REPORT_PERIOD_MS 1000U  /* RPM-Textausgabe ueber UART jede Sekunde */
+
+/* "a<rpm>": genau EINE Ausgangsumdrehung, PID-geregelt auf <rpm>.
+ * Wegzählung über Encoder-Counts (Betrag der Differenz ab Start).
+ * Timeout: ändert sich der Count so lange nicht, gilt der Encoder als
+ * ausgefallen -> Sicherheitsstopp. 3000 ms, damit der Motor anlaufen kann
+ * (bei 50 RPM dauert eine Umdrehung allein schon 1.2 s). */
+#define ONE_TURN_TIMEOUT_MS 3000U
+
+/* Vorhalt (Stufe 1) gegen Ueberschwingen: statt exakt bei 1320 zu stoppen
+ * (und danach aktiv rueckwaerts zu bremsen, was LPWM braucht), stoppen wir
+ * VORHALT Counts FRUEHER auf der Vorwaertsfahrt. Der Auslauf fuellt die
+ * Differenz bis ~1320 auf. Kein Rueckwaertsfahren -> kein LPWM noetig.
+ * SPAETER wird dieser Vorhalt durch den Sensor-Referenzpunkt ersetzt.
+ *   ONE_TURN_LEAD : so viele Counts vor dem Ziel stoppen (justierbar)
+ *   Setzen auf 0 = exakt bei 1320 stoppen (kein Vorhalt). */
+#define ONE_TURN_LEAD 25
 
 /* Totzone: |RPM| unter diesem Wert wird als 0 behandelt. Daempft das
  * Encoder-Rauschen im Stillstand (sonst schwankt die Anzeige um 0..4). */
@@ -28,12 +44,44 @@
 #define LED_PWM_PERIOD_MS 1000U
 #define LED_PWM_STEP_MS CONTROL_PERIOD_MS
 
+#define TIM2_ARR 999U
+
+/* H-Bridge: TIM2 compare range ist 0..(TIM2_ARR) = 0..999 (~Duty).
+ * PWM_FULL_SCALE = TIM2_ARR+1 -> Prozent-Umrechnung fuer die Anzeige. */
+#define PWM_FULL_SCALE (TIM2_ARR + 1U)
+
 TIM_HandleTypeDef htim2;
 TIM_HandleTypeDef htim3;   /* Encoder-Interface: TIM3 (PB4/PB5) */
 UART_HandleTypeDef huart1;
 volatile int32_t g_motor_rpm = 0; /* Watch this variable in the debugger. */
 volatile int32_t g_target_rpm = 0; /* Set via USART1: signed RPM followed by LF. */
 volatile uint8_t g_led_duty_percent = 50U; /* PC13 LED duty: 0..100 %. */
+
+/* Ein-Umdrehungs-Modus ("a<rpm>"): Zustandsautomat der Wegmessung.
+ * IDLE -> beim naechsten a<rpm> Start-Count merken -> TRACK -> bei Ziel/Timeout
+ * wieder IDLE. Ein Enum statt mehrerer Flag-Bytes (klarer, weniger Fehler). */
+typedef enum {
+    ONE_TURN_IDLE = 0,   /* keine Ein-Umdrehungs-Messung aktiv */
+    ONE_TURN_START,      /* naechste Task-Iteration: Start-Count merken */
+    ONE_TURN_TRACK       /* Weg messen bis Ziel (mit Vorhalt) oder Timeout */
+} one_turn_state_t;
+
+static volatile one_turn_state_t g_one_turn_state = ONE_TURN_IDLE;
+static uint16_t one_turn_start_count = 0U;
+static uint32_t one_turn_last_ms     = 0U;
+
+/* Kalibrier-/Debug-Ausgabe: kumulierter Weg + Stopp-Grund. */
+static volatile int32_t g_travel = 0;          /* Counts seit Start (Betrag) */
+static volatile uint8_t g_stop_reason = 0U;    /* 0=aus, 1=Ziel, 2=Timeout */
+static uint16_t dbg_prev_count = 0U;           /* letzter Count (inkrementell) */
+
+/* UART-RX ueber Interrupt + Ringpuffer (verhindert Overrun beim 1-Byte-DR
+ * des STM32F1). Die ISR legt empfangene Bytes ab, die Task liest sie aus. */
+#define RX_RING_SIZE 64U
+static volatile uint8_t rx_ring[RX_RING_SIZE];
+static volatile uint16_t rx_head = 0U; /* Schreibindex (ISR) */
+static volatile uint16_t rx_tail = 0U; /* Leseindex (Task)   */
+static uint8_t rx_byte;               /* 1-Byte-Puffer fuer HAL_UART_Receive_IT */
 
 static void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
@@ -138,23 +186,54 @@ static void UART_ProcessInput(void)
     static uint8_t length = 0;
     uint8_t byte;
 
-    while (HAL_UART_Receive(&huart1, &byte, 1, 0) == HAL_OK) {
+    /* Bytes aus dem Ringpuffer lesen (gefuellt von HAL_UART_RxCpltCallback
+     * per Interrupt). Kein Hardware-Overrun mehr, da die ISR jedes Byte
+     * sofort abholt, waehrend die Task nur alle 10 ms laeuft. */
+    while (rx_tail != rx_head) {
+        byte = rx_ring[rx_tail];
+        rx_tail = (uint16_t)((rx_tail + 1U) % RX_RING_SIZE);
         if (byte == '\r' || byte == '\n') {
             if (length > 0) {
                 command[length] = '\0';
-                long requested_rpm = strtol(command, NULL, 10);
-                if (requested_rpm > MAX_TARGET_RPM) requested_rpm = MAX_TARGET_RPM;
-                if (requested_rpm < -MAX_TARGET_RPM) requested_rpm = -MAX_TARGET_RPM;
-                g_target_rpm = (int32_t)requested_rpm;
+                char c0 = command[0];
+
+                if (c0 == '?') {
+                    /* Kalibrierung: aktuellen Encoder-Count ausgeben. */
+                    UART_SendNumber("CNT ", (unsigned long)
+                                    __HAL_TIM_GET_COUNTER(&htim3), "\r\n");
+                } else if ((c0 == 'a' || c0 == 'A') && length > 1) {
+                    /* a<rpm>: genau eine Rechtsdrehung, PID auf <rpm> RPM. */
+                    long rpm = strtol(&command[1], NULL, 10);
+                    if (rpm < 0) rpm = 0;
+                    if (rpm > MAX_TARGET_RPM) rpm = MAX_TARGET_RPM;
+                    g_target_rpm = (int32_t)rpm;
+                    /* Bei rpm > 0 Ein-Umdrehungs-Messung starten, sonst Stopp. */
+                    g_one_turn_state = (rpm > 0) ? ONE_TURN_START : ONE_TURN_IDLE;
+                } else {
+                    /* Vorzeichenbehaftete RPM-Vorgabe (Dauerbetrieb, PID). */
+                    long requested_rpm = strtol(command, NULL, 10);
+                    if (requested_rpm > MAX_TARGET_RPM) requested_rpm = MAX_TARGET_RPM;
+                    if (requested_rpm < -MAX_TARGET_RPM) requested_rpm = -MAX_TARGET_RPM;
+                    g_target_rpm = (int32_t)requested_rpm;
+                    g_one_turn_state = ONE_TURN_IDLE;  /* Dauerbetrieb, keine Wegmessung */
+                }
                 length = 0;
             }
-        } else if ((byte == '-' && length == 0) ||
-                   (byte >= '0' && byte <= '9')) {
-            if (length < sizeof(command) - 1U) {
-                command[length++] = (char)byte;
-            }
         } else {
-            length = 0;
+            /* Zeichen aufnehmen: '?' einzeln; 'a'/'A' am Anfang; sonst Ziffern
+             * ('-' nur ganz vorne fuer negative RPM). */
+            int accept = 0;
+            if (length == 0) {
+                accept = (byte == '?' || byte == 'a' || byte == 'A' ||
+                          byte == '-' || (byte >= '0' && byte <= '9'));
+            } else if (byte >= '0' && byte <= '9') {
+                accept = 1;
+            }
+            if (accept && length < sizeof(command) - 1U) {
+                command[length++] = (char)byte;
+            } else {
+                length = 0;
+            }
         }
     }
 }
@@ -177,7 +256,24 @@ static void UART_ReportRpm(void)
     /* Rohzaehlerstand des Encoders: zeigt, ob bei hoher Drehzahl ueberhaupt
      * Counts ankommen. Aendert sich CNT beim Drehen, zaehlt der Encoder. */
     UART_SendNumber(" CNT ", (unsigned long)raw_cnt, "");
-    UART_SendNumber(" MAX ", (unsigned long)MAX_TARGET_RPM, "\r\n");
+    UART_SendNumber(" MAX ", (unsigned long)MAX_TARGET_RPM, "");
+
+    /* Debug Ein-Umdrehungs-Modus: kumulierter Weg + Stopp-Grund. */
+    UART_SendNumber(" TRAV ", (unsigned long)g_travel, "");
+    if (g_stop_reason == 1U) {
+        UART_SendString(" STOP:turn");
+    } else if (g_stop_reason == 2U) {
+        UART_SendString(" STOP:timeout");
+    }
+
+    /* Aktuelle PWM-Duty beider Kanaele in Prozent (Integer).
+     * L_PWM = TIM2_CH2 (LPWM/PA1), R_PWM = TIM2_CH1 (RPWM/PA0). */
+    uint32_t pct_l = ((uint32_t)__HAL_TIM_GET_COMPARE(&htim2, TIM_CHANNEL_2)
+                      * 100U) / PWM_FULL_SCALE;
+    uint32_t pct_r = ((uint32_t)__HAL_TIM_GET_COMPARE(&htim2, TIM_CHANNEL_1)
+                      * 100U) / PWM_FULL_SCALE;
+    UART_SendNumber(" L_PWM ", (unsigned long)pct_l, "%");
+    UART_SendNumber(" R_PWM ", (unsigned long)pct_r, "%\r\n");
 }
 
 /* Sendet einen C-String ueber USART1 (Laenge per strlen, kein printf). */
@@ -192,31 +288,39 @@ static void UART_SendString(const char *s)
     }
 }
 
-/* Wandelt eine unsigned long in Dezimaltext (ohne printf) und sendet sie
- * mit Praefix/Suffix. Vermeidet newlib-Format- und Pufferprobleme. */
+/* Wandelt eine unsigned long in Dezimaltext (ohne printf) und sendet
+ * Prefix + Zahl + Suffix in EINEM Transmit (statt pro Zeichen). */
 static void UART_SendNumber(const char *prefix, unsigned long value,
                             const char *suffix)
 {
-    char digits[12];
-    int i = 0;
+    char   out[40];
+    size_t i = 0;
 
+    while (*prefix != '\0' && i < sizeof(out) - 14U) {
+        out[i++] = *prefix++;
+    }
+
+    char digits[12];
+    int  d = 0;
     if (value == 0UL) {
-        digits[i++] = '0';
+        digits[d++] = '0';
     } else {
-        while (value > 0UL && i < (int)sizeof(digits)) {
-            digits[i++] = (char)('0' + (value % 10UL));
+        while (value > 0UL && d < (int)sizeof(digits) - 1) {
+            digits[d++] = (char)('0' + (value % 10UL));
             value /= 10UL;
         }
     }
-
-    UART_SendString(prefix);
-    while (i > 0) {
-        char c[2];
-        c[0] = digits[--i];
-        c[1] = '\0';
-        UART_SendString(c);
+    while (d > 0) {
+        out[i++] = digits[--d];
     }
-    UART_SendString(suffix);
+
+    while (*suffix != '\0' && i < sizeof(out)) {
+        out[i++] = *suffix++;
+    }
+
+    if (i > 0) {
+        HAL_UART_Transmit(&huart1, (uint8_t *)out, (uint16_t)i, 100U);
+    }
 }
 
 int main(void)
@@ -228,13 +332,22 @@ int main(void)
     MX_TIM3_Encoder_Init();
     MX_USART1_UART_Init();
 
+    /* UART-RX per Interrupt aktivieren (Ringpuffer). NVIC-Prioritaet muss
+     * >= configMAX_SYSCALL_INTERRUPT_PRIORITY (niedriger) sein, damit die
+     * FreeRTOS-API aus dem Kontext sicher bleibt. Hier Prio 6. */
+    HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
+    HAL_NVIC_EnableIRQ(USART1_IRQn);
+    HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
+
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
     HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
 
-    /* R_EN and L_EN are wired together and controlled by PB0. */
+    /* Sicherer Start: zuerst PWM auf 0 (Motor steht), DANN den gemeinsamen
+     * Enable (PB0 -> R_EN/L_EN) freigeben. So gibt der IBT-2 erst frei, wenn
+     * die PWM-Eingaenge bereits sicher auf 0 liegen. */
+    Motor_SetSignedPwm(0);
     HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_SET);
-    Motor_SetSignedPwm(0); /* safe startup: motor remains stopped */
 
     if (xTaskCreate(MotorTask, "Motor", 512, NULL, 2, NULL) != pdPASS) {
         /* Heap fuer den Task reicht nicht; ohne Task kein Betrieb moeglich. */
@@ -283,6 +396,42 @@ static void MotorTask(void *argument)
             UART_ReportRpm();
         }
 
+        /* Ein-Umdrehungs-Modus: Wegmessung ueber kumulierten, wrap-sicheren
+         * Reisezaehler. Bei Ziel (mit Vorhalt) oder Timeout -> Stopp. */
+        if (g_one_turn_state == ONE_TURN_START) {
+            one_turn_start_count = current_count;
+            one_turn_last_ms     = now;
+            g_travel             = 0;
+            g_stop_reason        = 0U;
+            dbg_prev_count       = current_count;
+            g_one_turn_state     = ONE_TURN_TRACK;
+        }
+        if (g_one_turn_state == ONE_TURN_TRACK) {
+            /* Inkrement seit letzter Abtastung (16-Bit-Wrap-korrekt). */
+            int32_t step = (int32_t)current_count - (int32_t)dbg_prev_count;
+            if (step > 32767)  step -= 65536;
+            if (step < -32768) step += 65536;
+            dbg_prev_count = current_count;
+
+            if (step != 0) {
+                g_travel += (step >= 0) ? step : -step;  /* Betrag aufsummieren */
+                one_turn_last_ms = now;                  /* Aktivitaet -> Timeout-Reset */
+            }
+
+            if (g_travel >= (int32_t)(ENCODER_COUNTS_PER_OUTPUT_REV - ONE_TURN_LEAD)) {
+                /* Vorhalt: vor 1320 stoppen; Auslauf zieht auf ~1320 nach. */
+                g_stop_reason    = 1U;
+                g_target_rpm     = 0;
+                g_one_turn_state = ONE_TURN_IDLE;
+            } else if ((now - one_turn_last_ms) >= ONE_TURN_TIMEOUT_MS) {
+                /* Encoder liefert keine neuen Pulse -> Ausfall -> Stopp. */
+                g_stop_reason    = 2U;
+                g_target_rpm     = 0;
+                g_one_turn_state = ONE_TURN_IDLE;
+            }
+        }
+
+        /* PID regelt auf g_target_rpm (0 -> Motor aus). */
         Motor_SetSignedPwm(Motor_RunPid(g_target_rpm, g_motor_rpm,
                                         &integral, &previous_measurement));
     }
@@ -469,4 +618,26 @@ void vApplicationMallocFailedHook(void) { taskDISABLE_INTERRUPTS(); for (;;) {} 
 void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
 { (void)task; (void)name; taskDISABLE_INTERRUPTS(); for (;;) {} }
 
+/* UART-RX-Interrupt: HAL_UART_IRQHandler verarbeitet RXNE und ruft danach
+ * HAL_UART_RxCpltCallback auf. USART1_IRQHandler muss definiert sein, sonst
+ * zeigt der Vektor auf Default_Handler (Endlosschleife). */
+void USART1_IRQHandler(void)
+{
+    HAL_UART_IRQHandler(&huart1);
+}
+
+/* Wird nach Empfang von 1 Byte aufgerufen (aus HAL_UART_Receive_IT).
+ * Byte in den Ringpuffer legen und sofort den naechsten Empfang starten. */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART1) {
+        uint16_t next = (uint16_t)((rx_head + 1U) % RX_RING_SIZE);
+        if (next != rx_tail) {          /* Puffer voll? Byte verwerfen */
+            rx_ring[rx_head] = rx_byte;
+            rx_head = next;
+        }
+        /* Fehler (z. B. Overrun) loeschen und Empfang neu starten. */
+        HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
+    }
+}
 void Error_Handler(void) { __disable_irq(); for (;;) {} }
